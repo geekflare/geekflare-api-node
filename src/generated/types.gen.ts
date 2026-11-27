@@ -282,7 +282,7 @@ export type WebScrapeDto = {
    */
   renderJS?: boolean;
   /**
-   * Controls when a proxy is used. `false` doesn't use a proxy (default), `auto` tries without a proxy first and retries through one if the site blocks the request, `true` always uses a proxy. `proxyMode` is optional — to route through a proxy in a specific country, you can set `proxyCountry` on its own.
+   * Controls when a proxy is used. `auto` (default) tries without a proxy first and retries through one if the site blocks the request, `true` always uses a proxy, `false` never uses one. `proxyMode` is optional — to route through a proxy in a specific country, you can set `proxyCountry` on its own.
    */
   proxyMode?: boolean | "auto";
   /**
@@ -387,7 +387,7 @@ export type WebScrapeMetaDto = {
    */
   stealth: boolean;
   /**
-   * Proxy mode requested for this request, echoed as a string ("false", "auto", or "true")
+   * Proxy mode requested for this request, echoed as a string ("auto", "true", or "false")
    */
   proxyMode: string;
   /**
@@ -2241,6 +2241,14 @@ export type SearchMetaDto = {
    */
   scrapeLimit: number;
   /**
+   * Number of result pages whose content was successfully scraped and billed
+   */
+  scrapedCount?: number;
+  /**
+   * Device the search was run as
+   */
+  device: string;
+  /**
    * Test metadata
    */
   test: TestMetaDto;
@@ -2943,6 +2951,563 @@ export type ServiceHealthResponseDto = {
   services: Array<ServiceStatus>;
 };
 
+export type DiscoveryRequestDto = {
+  /**
+   * Target URL
+   */
+  url: string;
+  /**
+   * Max hops from the seed URL
+   */
+  maxDepth?: number;
+  maxPages?: number;
+  includeExternal?: boolean;
+  allowPatterns?: Array<string>;
+  denyPatterns?: Array<string>;
+  timeout?: number;
+  /**
+   * HTTPS URL that receives job events. Only used by async jobs.
+   */
+  webhookUrl?: string;
+};
+
+export type DiscoveryMetaDto = {
+  url: string;
+  maxDepth: number;
+  maxPages: number;
+  includeExternal: boolean;
+  /**
+   * Test details object
+   */
+  test: TestMetaDto;
+};
+
+export type DiscoveredUrlDto = {
+  url: string;
+  status: {
+    [key: string]: unknown;
+  };
+  depth: number;
+};
+
+export type DiscoveryDataDto = {
+  urls: Array<DiscoveredUrlDto>;
+  count: number;
+  failedCount: number;
+  elapsedSeconds: number;
+  partial: boolean;
+  /**
+   * Whether discovery finished naturally (queue drained) or was cut off by maxPages/timeout. Governs how much to trust estimatedCredits and count
+   */
+  discoveryComplete?: boolean;
+  /**
+   * "high" once discoveryComplete is true; "low" while the count may still be a moving target
+   */
+  confidence?: "low" | "medium" | "high";
+  /**
+   * Estimated minimum credits a crawl of these URLs would cost. Counts only pages a crawl would scrape (status below 400) at the base per-page rate. Proxy surcharges are added at scrape time and are not included.
+   */
+  estimatedCredits?: number;
+  error?: {
+    [key: string]: unknown;
+  };
+};
+
+export type DiscoveryResponseDto = {
+  /**
+   * Timestamp of the request in milliseconds
+   */
+  timestamp: number;
+  /**
+   * API status message
+   */
+  apiStatus: "success" | "failure";
+  /**
+   * API status code
+   */
+  apiCode: number;
+  message: string;
+  meta: DiscoveryMetaDto;
+  data: DiscoveryDataDto;
+};
+
+export type DiscoveryJobResponseDto = {
+  id: string;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  count?: number;
+  failedCount?: number;
+  partial?: boolean;
+  urls?: Array<DiscoveredUrlDto>;
+  /**
+   * Estimated minimum credits a crawl of the discovered URLs would cost. Present once the job is completed. Proxy surcharges are not included.
+   */
+  estimatedCredits?: number;
+  error?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Credits charged for this discovery job
+   */
+  credits?: number;
+  startedAt?: string;
+  completedAt?: string;
+  /**
+   * Signing secret. Returned once, when the job is created.
+   */
+  webhookSecret?: string;
+};
+
+export type CrawlStartRequestDto = {
+  /**
+   * Target URL
+   */
+  url: string;
+  /**
+   * Max hops from the seed URL
+   */
+  maxDepth?: number;
+  maxPages?: number;
+  includeExternal?: boolean;
+  allowPatterns?: Array<string>;
+  denyPatterns?: Array<string>;
+  timeout?: number;
+  /**
+   * HTTPS URL that receives job events. Only used by async jobs.
+   */
+  webhookUrl?: string;
+  /**
+   * Device type to emulate. Defaults to desktop.
+   */
+  device?: "desktop" | "mobile";
+  /**
+   * Whether to block ads
+   */
+  blockAds?: boolean;
+  /**
+   * Whether to render JavaScript
+   */
+  renderJS?: boolean;
+  /**
+   * Proxy country code to route the request
+   */
+  proxyCountry?: string;
+  format?: "markdown" | "html";
+  /**
+   * Retries per page before it is counted as failed
+   */
+  maxRetries?: number;
+  /**
+   * Pages that succeed through a proxy cost extra credits
+   */
+  proxyMode?: "auto" | "true" | "false";
+  /**
+   * Defaults to started, on_hold, resumed, completed, failed and cancelled. Add crawl.page for one call per page.
+   */
+  webhookEvents?: Array<
+    | "crawl.started"
+    | "crawl.page"
+    | "crawl.on_hold"
+    | "crawl.resumed"
+    | "crawl.completed"
+    | "crawl.failed"
+    | "crawl.cancelled"
+  >;
+};
+
+export type CrawlSyncMetaDto = {
+  url: string;
+  maxDepth: number;
+  maxPages: number;
+  includeExternal: boolean;
+  format: "markdown" | "html";
+  /**
+   * Test details object
+   */
+  test: TestMetaDto;
+};
+
+export type CrawlSyncPageDto = {
+  url: string;
+  status:
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
+  depth: number;
+  /**
+   * The target site's HTTP status. A 404 here is still a successful scrape.
+   */
+  httpStatusCode?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Temporary signed link to the page content. Call GET /crawl/{id} again for a fresh link. Null once the content has expired.
+   */
+  contentUrl?: {
+    [key: string]: unknown;
+  };
+  durationMs?: {
+    [key: string]: unknown;
+  };
+  error?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Whether a proxy was needed to scrape this page
+   */
+  proxyUsed?: boolean;
+  /**
+   * Credits charged for this page
+   */
+  credits?: number;
+  content?: {
+    [key: string]: unknown;
+  };
+};
+
+export type CrawlSyncDataDto = {
+  pages: Array<CrawlSyncPageDto>;
+  totalDiscovered: number;
+  completedPages: number;
+  failedPages: number;
+  elapsedSeconds: number;
+  /**
+   * True if the page cap, discovery budget, sync time budget or credit balance cut the crawl short
+   */
+  partial: boolean;
+  estimatedCredits: number;
+  /**
+   * Credits charged for this crawl, including proxy surcharges
+   */
+  creditsConsumed: number;
+};
+
+export type CrawlSyncResponseDto = {
+  /**
+   * Timestamp of the request in milliseconds
+   */
+  timestamp: number;
+  /**
+   * API status message
+   */
+  apiStatus: "success" | "failure";
+  /**
+   * API status code
+   */
+  apiCode: number;
+  message: string;
+  meta: CrawlSyncMetaDto;
+  data: CrawlSyncDataDto;
+};
+
+export type CrawlTimingDto = {
+  startedAt?: {
+    [key: string]: unknown;
+  };
+  elapsedMs: number;
+  /**
+   * Rolling average over the last 50 completed pages
+   */
+  avgMsPerPage?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Finished pages divided by the elapsed time of the job
+   */
+  throughputPagesPerSec?: {
+    [key: string]: unknown;
+  };
+  estimatedRemainingMs?: {
+    [key: string]: unknown;
+  };
+  estimatedCompletionAt?: {
+    [key: string]: unknown;
+  };
+  confidence: "low" | "medium" | "high";
+};
+
+export type CrawlCreditsDto = {
+  /**
+   * Scraping cost of all discovered pages at the same per-page rate as /webscraping. Proxy surcharges are added as pages complete. A crawl is not charged for mapping the site.
+   */
+  estimated: number;
+  /**
+   * Credits actually charged so far, including proxy surcharges
+   */
+  consumed: number;
+};
+
+export type CrawlPageDto = {
+  url: string;
+  status:
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
+  depth: number;
+  /**
+   * The target site's HTTP status. A 404 here is still a successful scrape.
+   */
+  httpStatusCode?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Temporary signed link to the page content. Call GET /crawl/{id} again for a fresh link. Null once the content has expired.
+   */
+  contentUrl?: {
+    [key: string]: unknown;
+  };
+  durationMs?: {
+    [key: string]: unknown;
+  };
+  error?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Whether a proxy was needed to scrape this page
+   */
+  proxyUsed?: boolean;
+  /**
+   * Credits charged for this page
+   */
+  credits?: number;
+};
+
+export type CrawlPaginationDto = {
+  limit: number;
+  offset: number;
+  total: number;
+};
+
+export type WebhookDeliveryDto = {
+  /**
+   * Sent as the X-Geekflare-Delivery header and as the event id. Use it to de-duplicate.
+   */
+  id: string;
+  event:
+    | "crawl.started"
+    | "crawl.page"
+    | "crawl.on_hold"
+    | "crawl.resumed"
+    | "crawl.completed"
+    | "crawl.failed"
+    | "crawl.cancelled"
+    | "map.completed"
+    | "map.failed";
+  status: "pending" | "delivered" | "failed";
+  attempts: number;
+  lastHttpStatus?: {
+    [key: string]: unknown;
+  };
+  lastError?: {
+    [key: string]: unknown;
+  };
+  nextAttemptAt?: {
+    [key: string]: unknown;
+  };
+  deliveredAt?: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+};
+
+export type CrawlWebhookInfoDto = {
+  url: string;
+  events: Array<string>;
+  /**
+   * The most recent deliveries with their attempts and errors. Use GET /crawl/{id}/webhooks for the full history.
+   */
+  deliveries: Array<WebhookDeliveryDto>;
+};
+
+export type CrawlJobResponseDto = {
+  id: string;
+  /**
+   * on_hold means the crawl is paused: credits ran out or billing is unavailable (it continues by itself when credits are added and fails if holdExpiresAt passes first), or it is paused for maintenance and continues by itself afterwards (holdReason maintenance, no holdExpiresAt). The pages scraped so far stay available.
+   */
+  status:
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
+  url: string;
+  totalPages: number;
+  completedPages: number;
+  /**
+   * Always present and never subtracted from totalPages
+   */
+  failedPages: number;
+  /**
+   * True once discovery has finished and totalPages is final
+   */
+  discoveryComplete: boolean;
+  /**
+   * True if discovery was cut off by maxPages or its time budget
+   */
+  discoveryPartial: boolean;
+  timing?: CrawlTimingDto;
+  credits: CrawlCreditsDto;
+  pages?: Array<CrawlPageDto>;
+  pagination?: CrawlPaginationDto;
+  /**
+   * Why the crawl is on hold. Null otherwise.
+   */
+  holdReason?: "credits" | "billing" | "maintenance" | "resuming";
+  /**
+   * While on hold: when the crawl fails if credits have not been added. Null otherwise.
+   */
+  holdExpiresAt?: {
+    [key: string]: unknown;
+  };
+  /**
+   * When the pages and the ZIP of the crawl are deleted. Set once the crawl has finished. The job record is kept.
+   */
+  expiresAt?: {
+    [key: string]: unknown;
+  };
+  /**
+   * expired once the pages and the ZIP have been deleted: contentUrl is then null and the ZIP can no longer be built.
+   */
+  contentStatus: "available" | "expired";
+  /**
+   * When the contentUrl links in this response stop working. Never later than expiresAt.
+   */
+  linkExpiresAt?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Present when the crawl has a webhookUrl.
+   */
+  webhook?: CrawlWebhookInfoDto;
+  error?: {
+    [key: string]: unknown;
+  };
+  createdAt?: string;
+  completedAt?: string;
+  /**
+   * Signing secret. Returned once, when the job is created.
+   */
+  webhookSecret?: string;
+};
+
+export type CrawlListResponseDto = {
+  items: Array<CrawlJobResponseDto>;
+  pagination: CrawlPaginationDto;
+};
+
+export type CrawlErrorSummaryDto = {
+  errorType: string;
+  count: number;
+};
+
+export type CrawlErrorDto = {
+  url: string;
+  depth: number;
+  errorType: {
+    [key: string]: unknown;
+  };
+  errorMessage: {
+    [key: string]: unknown;
+  };
+  httpStatusCode?: {
+    [key: string]: unknown;
+  };
+  retryCount: number;
+  proxyUsed: boolean;
+  durationMs?: {
+    [key: string]: unknown;
+  };
+  failedAt?: {
+    [key: string]: unknown;
+  };
+};
+
+export type CrawlErrorsResponseDto = {
+  id: string;
+  status:
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
+  /**
+   * Crawl-level error, for example credits exhausted or no pages discovered
+   */
+  crawlError?: {
+    [key: string]: unknown;
+  };
+  totalFailed: number;
+  summary: Array<CrawlErrorSummaryDto>;
+  errors: Array<CrawlErrorDto>;
+  pagination: CrawlPaginationDto;
+};
+
+export type CrawlTraceStepDto = {
+  url: string;
+  depth: number;
+  /**
+   * How this URL was first found: the seed, an HTML link, a sitemap entry or a link in a text/markdown file
+   */
+  discoveredVia?: "seed" | "html" | "sitemap" | "text";
+  status:
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
+  httpStatusCode?: {
+    [key: string]: unknown;
+  };
+};
+
+export type CrawlTraceResponseDto = {
+  id: string;
+  url: string;
+  /**
+   * False if the URL is not part of this crawl
+   */
+  found: boolean;
+  /**
+   * False if the chain back to the seed could not be fully reconstructed, for example for crawls started before tracing existed
+   */
+  complete: boolean;
+  /**
+   * Seed first, requested URL last. Shows the first link that led to each page, not every link.
+   */
+  path: Array<CrawlTraceStepDto>;
+  page?: CrawlPageDto;
+};
+
+export type WebhookPaginationDto = {
+  limit: number;
+  offset: number;
+  total: number;
+};
+
+export type WebhookDeliveriesResponseDto = {
+  /**
+   * Id of the crawl or map job these deliveries belong to
+   */
+  id: string;
+  items: Array<WebhookDeliveryDto>;
+  pagination: WebhookPaginationDto;
+};
+
+export type CrawlArchiveResponseDto = {
+  id: string;
+  status: "building" | "ready" | "failed";
+  /**
+   * Temporary link to the ZIP. Present when status is ready.
+   */
+  downloadUrl?: {
+    [key: string]: unknown;
+  };
+  /**
+   * When downloadUrl stops working. Call the endpoint again for a fresh link.
+   */
+  linkExpiresAt?: {
+    [key: string]: unknown;
+  };
+  /**
+   * When the archive is deleted. This is the end of the crawl retention period; after it the endpoint answers 410.
+   */
+  availableUntil?: {
+    [key: string]: unknown;
+  };
+  sizeBytes?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Why the build failed. Call with retry=true to try again.
+   */
+  error?: {
+    [key: string]: unknown;
+  };
+};
+
 export type MetaScrapeData = {
   body: MetaScrapeDto;
   path?: never;
@@ -3524,3 +4089,254 @@ export type BrandResponses = {
 };
 
 export type BrandResponse = BrandResponses[keyof BrandResponses];
+
+export type MapApiData = {
+  body: DiscoveryRequestDto;
+  path?: never;
+  query?: never;
+  url: "/map";
+};
+
+export type MapApiErrors = {
+  /**
+   * Invalid URL.
+   */
+  400: BaseErrorResponseDto;
+};
+
+export type MapApiError = MapApiErrors[keyof MapApiErrors];
+
+export type MapApiResponses = {
+  /**
+   * Map completed successfully
+   */
+  200: DiscoveryResponseDto;
+};
+
+export type MapApiResponse = MapApiResponses[keyof MapApiResponses];
+
+export type MapAsyncApiData = {
+  body: DiscoveryRequestDto;
+  path?: never;
+  query?: never;
+  url: "/map/async";
+};
+
+export type MapAsyncApiErrors = {
+  /**
+   * Invalid URL.
+   */
+  400: BaseErrorResponseDto;
+};
+
+export type MapAsyncApiError = MapAsyncApiErrors[keyof MapAsyncApiErrors];
+
+export type MapAsyncApiResponses = {
+  /**
+   * Map job queued
+   */
+  202: DiscoveryJobResponseDto;
+};
+
+export type MapAsyncApiResponse =
+  MapAsyncApiResponses[keyof MapAsyncApiResponses];
+
+export type MapAsyncStatusApiData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/map/async/{id}";
+};
+
+export type MapAsyncStatusApiResponses = {
+  /**
+   * Job status/result
+   */
+  200: DiscoveryJobResponseDto;
+};
+
+export type MapAsyncStatusApiResponse =
+  MapAsyncStatusApiResponses[keyof MapAsyncStatusApiResponses];
+
+export type CrawlSyncApiData = {
+  body: CrawlStartRequestDto;
+  path?: never;
+  query?: never;
+  url: "/crawl/sync";
+};
+
+export type CrawlSyncApiErrors = {
+  /**
+   * Invalid URL.
+   */
+  400: BaseErrorResponseDto;
+};
+
+export type CrawlSyncApiError = CrawlSyncApiErrors[keyof CrawlSyncApiErrors];
+
+export type CrawlSyncApiResponses = {
+  200: CrawlSyncResponseDto;
+};
+
+export type CrawlSyncApiResponse =
+  CrawlSyncApiResponses[keyof CrawlSyncApiResponses];
+
+export type CrawlListApiData = {
+  body?: never;
+  path?: never;
+  query?: {
+    offset?: unknown;
+    limit?: unknown;
+    status?: unknown;
+  };
+  url: "/crawl";
+};
+
+export type CrawlListApiResponses = {
+  200: CrawlListResponseDto;
+};
+
+export type CrawlListApiResponse =
+  CrawlListApiResponses[keyof CrawlListApiResponses];
+
+export type CrawlStartApiData = {
+  body: CrawlStartRequestDto;
+  path?: never;
+  query?: never;
+  url: "/crawl";
+};
+
+export type CrawlStartApiErrors = {
+  /**
+   * Invalid URL.
+   */
+  400: BaseErrorResponseDto;
+};
+
+export type CrawlStartApiError = CrawlStartApiErrors[keyof CrawlStartApiErrors];
+
+export type CrawlStartApiResponses = {
+  202: CrawlJobResponseDto;
+};
+
+export type CrawlStartApiResponse =
+  CrawlStartApiResponses[keyof CrawlStartApiResponses];
+
+export type CrawlStatusApiData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: {
+    offset?: unknown;
+    limit?: unknown;
+  };
+  url: "/crawl/{id}";
+};
+
+export type CrawlStatusApiResponses = {
+  200: CrawlJobResponseDto;
+};
+
+export type CrawlStatusApiResponse =
+  CrawlStatusApiResponses[keyof CrawlStatusApiResponses];
+
+export type CrawlErrorsApiData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: {
+    offset?: unknown;
+    limit?: unknown;
+    errorType?: unknown;
+  };
+  url: "/crawl/{id}/errors";
+};
+
+export type CrawlErrorsApiResponses = {
+  200: CrawlErrorsResponseDto;
+};
+
+export type CrawlErrorsApiResponse =
+  CrawlErrorsApiResponses[keyof CrawlErrorsApiResponses];
+
+export type CrawlTraceApiData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    url: unknown;
+  };
+  url: "/crawl/{id}/trace";
+};
+
+export type CrawlTraceApiResponses = {
+  200: CrawlTraceResponseDto;
+};
+
+export type CrawlTraceApiResponse =
+  CrawlTraceApiResponses[keyof CrawlTraceApiResponses];
+
+export type CrawlCancelApiData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/crawl/{id}/cancel";
+};
+
+export type CrawlCancelApiResponses = {
+  200: CrawlJobResponseDto;
+};
+
+export type CrawlCancelApiResponse =
+  CrawlCancelApiResponses[keyof CrawlCancelApiResponses];
+
+export type CrawlWebhooksApiData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: {
+    offset?: unknown;
+    limit?: unknown;
+  };
+  url: "/crawl/{id}/webhooks";
+};
+
+export type CrawlWebhooksApiResponses = {
+  200: WebhookDeliveriesResponseDto;
+};
+
+export type CrawlWebhooksApiResponse =
+  CrawlWebhooksApiResponses[keyof CrawlWebhooksApiResponses];
+
+export type CrawlDownloadApiData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: {
+    /**
+     * Set to true to rebuild after a failed build
+     */
+    retry?: unknown;
+  };
+  url: "/crawl/{id}/download";
+};
+
+export type CrawlDownloadApiResponses = {
+  200: CrawlArchiveResponseDto;
+  /**
+   * Archive is being built. Call again shortly.
+   */
+  202: CrawlArchiveResponseDto;
+};
+
+export type CrawlDownloadApiResponse =
+  CrawlDownloadApiResponses[keyof CrawlDownloadApiResponses];

@@ -26,37 +26,80 @@ console.log(result);
 
 ## Available Methods
 
-| Method                       | Description                                               |
-| ---------------------------- | --------------------------------------------------------- |
-| `client.webScrape(body)`     | Scrape web page content                                   |
-| `client.search(body)`        | Perform a web search                                      |
-| `client.metaScrape(body)`    | Scrape meta tags from a URL                               |
-| `client.brand(body)`         | Get structured brand and company information for a domain |
-| `client.dnsRecord(body)`     | Look up DNS records                                       |
-| `client.screenshot(body)`    | Take a screenshot of a URL                                |
-| `client.siteStatus(body)`    | Check if a site is up or down                             |
-| `client.redirectCheck(body)` | Check the redirect chain of a URL                         |
-| `client.brokenLink(body)`    | Find broken links on a page                               |
-| `client.url2Pdf(body)`       | Convert a URL to PDF                                      |
-| `client.openPorts(body)`     | Scan open ports on a host                                 |
-| `client.tlsScan(body)`       | Scan TLS/SSL configuration                                |
-| `client.loadTime(body)`      | Test page load time                                       |
-| `client.mixedContent(body)`  | Check for mixed content issues                            |
-| `client.dnsSec(body)`        | Check DNSSEC configuration                                |
-| `client.mtr(body)`           | Perform an MTR network test                               |
-| `client.ping(body)`          | Ping a host                                               |
-| `client.lighthouse(body)`    | Run a Lighthouse audit                                    |
+### Web Scraping & Content
+
+| Method                    | Description                                                    |
+| ------------------------- | -------------------------------------------------------------- |
+| `client.webScrape(body)`  | Scrape webpage content as Markdown, HTML, JSON, or text        |
+| `client.metaScrape(body)` | Extract meta tags, Open Graph and Twitter Card data            |
+| `client.brand(body)`      | Retrieve structured brand and company information for a domain |
+
+### Search
+
+| Method                | Description                                             |
+| --------------------- | ------------------------------------------------------- |
+| `client.search(body)` | Search the web, news, or images with structured results |
+
+### Website Analysis
+
+| Method                       | Description                                   |
+| ---------------------------- | --------------------------------------------- |
+| `client.screenshot(body)`    | Capture full-page website screenshots         |
+| `client.siteStatus(body)`    | Check whether a website is reachable          |
+| `client.redirectCheck(body)` | Check the redirect chain of a URL             |
+| `client.brokenLink(body)`    | Find broken links on a webpage                |
+| `client.url2Pdf(body)`       | Convert a webpage into a PDF                  |
+| `client.loadTime(body)`      | Measure webpage loading performance           |
+| `client.mixedContent(body)`  | Detect insecure HTTP resources on HTTPS pages |
+| `client.lighthouse(body)`    | Run a Lighthouse audit                        |
+
+### DNS & Network Tools
+
+| Method                   | Description                       |
+| ------------------------ | --------------------------------- |
+| `client.dnsRecord(body)` | Look up DNS records               |
+| `client.dnsSec(body)`    | Check DNSSEC configuration        |
+| `client.openPorts(body)` | Scan for open TCP ports           |
+| `client.tlsScan(body)`   | Inspect TLS/SSL configuration     |
+| `client.mtr(body)`       | Perform an MTR network diagnostic |
+| `client.ping(body)`      | Perform an ICMP ping test         |
+
+### Website Mapping
+
+| Method                           | Description                                                  |
+| -------------------------------- | ------------------------------------------------------------ |
+| `client.map(body)`               | Map the URLs of a website                                    |
+| `client.mapAsync(body)`          | Start website mapping as a background job                    |
+| `client.mapAsyncStatus(options)` | Retrieve the status or result of an asynchronous mapping job |
+
+### Website Crawling
+
+| Method                          | Description                                                        |
+| ------------------------------- | ------------------------------------------------------------------ |
+| `client.crawlSync(body)`        | Crawl a small website and return page content in the same response |
+| `client.crawlStart(body)`       | Start an asynchronous website crawl                                |
+| `client.crawlList()`            | List crawls                                                        |
+| `client.crawlStatus(options)`   | Retrieve crawl status, progress, timing and pages                  |
+| `client.crawlErrors(options)`   | Retrieve failed pages and error details                            |
+| `client.crawlTrace(options)`    | Trace how a URL was discovered from the seed                       |
+| `client.crawlCancel(options)`   | Cancel a running crawl                                             |
+| `client.crawlWebhooks(options)` | List webhook deliveries for a crawl                                |
+| `client.crawlDownload(options)` | Download crawled pages as a ZIP archive                            |
+
+For methods accepting `options`, provide the required operation parameters defined by the generated TypeScript types.
 
 ## Configuration
 
 ```typescript
 const client = new GeekflareClient({
   apiKey: "your-api-key", // required
-  baseUrl: "https://api.geekflare.com", // optional, defaults to this
+  baseUrl: "https://api.geekflare.com", // optional
 });
 ```
 
 ## Error Handling
+
+All SDK methods throw an error when the API request fails.
 
 ```typescript
 try {
@@ -70,10 +113,27 @@ try {
 }
 ```
 
+## TypeScript Support
+
+The SDK includes TypeScript declarations and generated request/response types.
+
+Import DTO types directly:
+
+```typescript
+import {
+  GeekflareClient,
+  type WebScrapeDto,
+  type SearchRequestDto,
+} from "@geekflare/api-node";
+```
+
+Generated operation body types are also inferred for the newer API methods.
+
 ## Links
 
 - [API Documentation](https://docs.geekflare.com/api/intro)
-- [Geekflare API](https://dash.geekflare.com)
+- [Geekflare API Dashboard](https://dash.geekflare.com)
+- [GitHub Repository](https://github.com/geekflare/geekflare-api-node)
 - [Report Issues](https://github.com/geekflare/geekflare-api-node/issues)
 
 ## License

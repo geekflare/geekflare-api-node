@@ -13,6 +13,26 @@ import type {
   BrokenLinkData,
   BrokenLinkErrors,
   BrokenLinkResponses,
+  CrawlCancelApiData,
+  CrawlCancelApiResponses,
+  CrawlDownloadApiData,
+  CrawlDownloadApiResponses,
+  CrawlErrorsApiData,
+  CrawlErrorsApiResponses,
+  CrawlListApiData,
+  CrawlListApiResponses,
+  CrawlStartApiData,
+  CrawlStartApiErrors,
+  CrawlStartApiResponses,
+  CrawlStatusApiData,
+  CrawlStatusApiResponses,
+  CrawlSyncApiData,
+  CrawlSyncApiErrors,
+  CrawlSyncApiResponses,
+  CrawlTraceApiData,
+  CrawlTraceApiResponses,
+  CrawlWebhooksApiData,
+  CrawlWebhooksApiResponses,
   DnsRecordData,
   DnsRecordErrors,
   DnsRecordResponses,
@@ -25,6 +45,14 @@ import type {
   LoadTimeData,
   LoadTimeErrors,
   LoadTimeResponses,
+  MapApiData,
+  MapApiErrors,
+  MapApiResponses,
+  MapAsyncApiData,
+  MapAsyncApiErrors,
+  MapAsyncApiResponses,
+  MapAsyncStatusApiData,
+  MapAsyncStatusApiResponses,
   MetaScrapeData,
   MetaScrapeErrors,
   MetaScrapeResponses,
@@ -461,4 +489,204 @@ export const brand = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Map the URLs of a website
+ */
+export const mapApi = <ThrowOnError extends boolean = false>(
+  options: Options<MapApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<MapApiResponses, MapApiErrors, ThrowOnError>({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/map",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Start a map as a background job
+ */
+export const mapAsyncApi = <ThrowOnError extends boolean = false>(
+  options: Options<MapAsyncApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    MapAsyncApiResponses,
+    MapAsyncApiErrors,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/map/async",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Get map job status/result
+ */
+export const mapAsyncStatusApi = <ThrowOnError extends boolean = false>(
+  options: Options<MapAsyncStatusApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    MapAsyncStatusApiResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/map/async/{id}",
+    ...options,
+  });
+
+/**
+ * Crawl a small site and return page content in the same response
+ */
+export const crawlSyncApi = <ThrowOnError extends boolean = false>(
+  options: Options<CrawlSyncApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CrawlSyncApiResponses,
+    CrawlSyncApiErrors,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/crawl/sync",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * List crawls
+ */
+export const crawlListApi = <ThrowOnError extends boolean = false>(
+  options?: Options<CrawlListApiData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<CrawlListApiResponses, unknown, ThrowOnError>(
+    {
+      security: [{ name: "x-api-key", type: "apiKey" }],
+      url: "/crawl",
+      ...options,
+    },
+  );
+
+/**
+ * Start an asynchronous crawl
+ */
+export const crawlStartApi = <ThrowOnError extends boolean = false>(
+  options: Options<CrawlStartApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CrawlStartApiResponses,
+    CrawlStartApiErrors,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/crawl",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Get crawl status, progress, timing and pages
+ */
+export const crawlStatusApi = <ThrowOnError extends boolean = false>(
+  options: Options<CrawlStatusApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    CrawlStatusApiResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/crawl/{id}",
+    ...options,
+  });
+
+/**
+ * List failed pages of a crawl with error details
+ */
+export const crawlErrorsApi = <ThrowOnError extends boolean = false>(
+  options: Options<CrawlErrorsApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    CrawlErrorsApiResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/crawl/{id}/errors",
+    ...options,
+  });
+
+/**
+ * Show how a URL was reached from the seed
+ */
+export const crawlTraceApi = <ThrowOnError extends boolean = false>(
+  options: Options<CrawlTraceApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<CrawlTraceApiResponses, unknown, ThrowOnError>(
+    {
+      security: [{ name: "x-api-key", type: "apiKey" }],
+      url: "/crawl/{id}/trace",
+      ...options,
+    },
+  );
+
+/**
+ * Cancel a running crawl
+ */
+export const crawlCancelApi = <ThrowOnError extends boolean = false>(
+  options: Options<CrawlCancelApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CrawlCancelApiResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/crawl/{id}/cancel",
+    ...options,
+  });
+
+/**
+ * List webhook deliveries for a crawl
+ */
+export const crawlWebhooksApi = <ThrowOnError extends boolean = false>(
+  options: Options<CrawlWebhooksApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    CrawlWebhooksApiResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/crawl/{id}/webhooks",
+    ...options,
+  });
+
+/**
+ * Get a ZIP of the crawled pages
+ */
+export const crawlDownloadApi = <ThrowOnError extends boolean = false>(
+  options: Options<CrawlDownloadApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    CrawlDownloadApiResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/crawl/{id}/download",
+    ...options,
   });
