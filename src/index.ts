@@ -41,6 +41,36 @@ type OperationOptions<T extends (...args: any[]) => any> = Omit<
   "client"
 >;
 
+/**
+ * Thrown when the API answers with an error. The fields of the error response,
+ * such as `details`, are on the error too.
+ */
+export class GeekflareError extends Error {
+  /** HTTP status code, such as 401 or 429. */
+  status: number;
+  /** Same as `status`, also when the API leaves it out of the response. */
+  apiCode: number;
+  [key: string]: unknown;
+
+  constructor(status: number, body: unknown) {
+    const fields =
+      typeof body === "object" && body !== null
+        ? (body as Record<string, unknown>)
+        : {};
+    const text = typeof body === "string" && body ? body : undefined;
+    super(
+      typeof fields.message === "string"
+        ? fields.message
+        : (text ?? `Request failed with status ${status}`),
+    );
+    const { message: _message, ...rest } = fields;
+    Object.assign(this, rest);
+    this.name = "GeekflareError";
+    this.status = status;
+    this.apiCode = typeof fields.apiCode === "number" ? fields.apiCode : status;
+  }
+}
+
 export type GeekflareConfig = {
   apiKey: string;
   baseUrl?: string;
@@ -63,7 +93,16 @@ export class GeekflareClient {
   /**
    * Unwrap generated SDK responses and throw API errors.
    */
-  private unwrap<T>(result: { data?: T; error?: unknown }): T {
+  private unwrap<T>(result: {
+    data?: T;
+    error?: unknown;
+    response?: Response;
+  }): T {
+    if (result.response && !result.response.ok) {
+      throw new GeekflareError(result.response.status, result.error);
+    }
+
+    // No response, such as a network error
     if (result.error) {
       throw result.error;
     }
@@ -362,9 +401,14 @@ export class GeekflareClient {
     );
   }
 
-  async crawlList() {
+  /**
+   * List crawls. Page with query.offset and query.limit (50 by default, 100 at
+   * most), and filter with query.status.
+   */
+  async crawlList(options: OperationOptions<typeof sdk.crawlListApi> = {}) {
     return this.unwrap(
       await sdk.crawlListApi({
+        ...options,
         client: this.client,
       }),
     );
