@@ -110,7 +110,7 @@ A job that runs out of credits changes to `on_hold` and continues when credits a
 | ------------------------------- | ------------------------------------------------------------------ |
 | `client.crawlSync(body)`        | Crawl a small website and return page content in the same response |
 | `client.crawlStart(body)`       | Start an asynchronous website crawl                                |
-| `client.crawlList()`            | List crawls                                                        |
+| `client.crawlList(options)`     | List crawls, with optional paging and status filter                |
 | `client.crawlStatus(options)`   | Retrieve crawl status, progress, timing and pages                  |
 | `client.crawlErrors(options)`   | Retrieve failed pages and error details                            |
 | `client.crawlTrace(options)`    | Trace how a URL was discovered from the seed                       |
@@ -119,6 +119,12 @@ A job that runs out of credits changes to `on_hold` and continues when credits a
 | `client.crawlDownload(options)` | Download crawled pages as a ZIP archive                            |
 
 For methods accepting `options`, provide the required operation parameters defined by the generated TypeScript types.
+
+```typescript
+const crawls = await client.crawlList({
+  query: { status: "completed", offset: 50, limit: 50 },
+});
+```
 
 ## Configuration
 
@@ -131,9 +137,11 @@ const client = new GeekflareClient({
 
 ## Error Handling
 
-All SDK methods throw an error when the API request fails.
+All SDK methods throw a `GeekflareError` when the API request fails. It has the HTTP `status`, the `message`, and the other fields of the API's error response.
 
 ```typescript
+import { GeekflareError } from "@geekflare/api-node";
+
 try {
   const result = await client.webScrape({
     url: "https://toscrape.com/",
@@ -141,7 +149,11 @@ try {
 
   console.log(result);
 } catch (error) {
-  console.error("API error:", error);
+  if (error instanceof GeekflareError) {
+    console.error(error.status, error.message); // 401 "Unauthorized"
+  } else {
+    throw error;
+  }
 }
 ```
 

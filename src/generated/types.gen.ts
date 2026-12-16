@@ -131,7 +131,7 @@ export type PromptAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
+  type: "prompt";
   /**
    * Open-ended question about the page
    */
@@ -142,7 +142,7 @@ export type SchemaAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
+  type: "schema";
   /**
    * JSON Schema-like object describing fields to extract
    */
@@ -155,7 +155,7 @@ export type ListingAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
+  type: "listing";
   /**
    * JSON Schema-like object describing each item to extract from a listing/category page
    */
@@ -172,7 +172,7 @@ export type SummaryAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
+  type: "summary";
   /**
    * Summary style
    */
@@ -191,7 +191,7 @@ export type SentimentAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
+  type: "sentiment";
   /**
    * Aspects to score individually (aspect-based sentiment). If omitted, only overall sentiment is returned.
    */
@@ -202,7 +202,7 @@ export type KeywordsAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
+  type: "keywords";
   /**
    * Maximum number of keywords to return
    */
@@ -219,11 +219,9 @@ export type DefaultExtractionFieldDto = {
    */
   title: string;
   /**
-   * Static value to assign to this field
+   * Static text, number or boolean to assign to this field
    */
-  value: {
-    [key: string]: unknown;
-  };
+  value: string | number | boolean;
 };
 
 export type SelectorExtractionFieldDto = {
