@@ -86,6 +86,15 @@ import type {
   Url2PdfData,
   Url2PdfErrors,
   Url2PdfResponses,
+  WebScrapeAsyncCancelApiData,
+  WebScrapeAsyncCancelApiResponses,
+  WebScrapeAsyncDownloadApiData,
+  WebScrapeAsyncDownloadApiResponses,
+  WebScrapeAsyncStartApiData,
+  WebScrapeAsyncStartApiErrors,
+  WebScrapeAsyncStartApiResponses,
+  WebScrapeAsyncStatusApiData,
+  WebScrapeAsyncStatusApiResponses,
   WebScrapeData,
   WebScrapeErrors,
   WebScrapeResponses,
@@ -493,6 +502,8 @@ export const brand = <ThrowOnError extends boolean = false>(
 
 /**
  * Map the URLs of a website
+ *
+ * List every URL on a website, with its HTTP status code and link depth, without fetching page content. URLs are found from links and sitemaps. The response includes `estimatedCredits`, the minimum cost of crawling the pages that load. Use it to see a site before you crawl it, find broken pages, or build a URL inventory. Waits for the map to finish and returns it in the same response. For large sites use `POST /map/async`. Costs 1 credit per 1,000 URLs.
  */
 export const mapApi = <ThrowOnError extends boolean = false>(
   options: Options<MapApiData, ThrowOnError>,
@@ -509,6 +520,8 @@ export const mapApi = <ThrowOnError extends boolean = false>(
 
 /**
  * Start a map as a background job
+ *
+ * Start a map as a background job and get a job `id` right away. Poll `GET /map/async/{id}` for the status and URLs, or pass `webhookUrl` to be notified when it finishes (see the Webhooks guide). The response includes a `webhookSecret`, shown once, when you pass a `webhookUrl`. Takes the same request body as `POST /map`.
  */
 export const mapAsyncApi = <ThrowOnError extends boolean = false>(
   options: Options<MapAsyncApiData, ThrowOnError>,
@@ -529,6 +542,8 @@ export const mapAsyncApi = <ThrowOnError extends boolean = false>(
 
 /**
  * Get map job status/result
+ *
+ * Get the status of a map job started with `POST /map/async`. While the job is `queued` or `running` the response has no URLs. Once it is `completed`, it lists the discovered URLs, `estimatedCredits`, and the `credits` charged.
  */
 export const mapAsyncStatusApi = <ThrowOnError extends boolean = false>(
   options: Options<MapAsyncStatusApiData, ThrowOnError>,
@@ -545,6 +560,8 @@ export const mapAsyncStatusApi = <ThrowOnError extends boolean = false>(
 
 /**
  * Crawl a small site and return page content in the same response
+ *
+ * Crawl a website from a start URL and return every page as Markdown or HTML in the same response. Geekflare follows links and sitemaps from the start URL, fetches each page once, and handles JavaScript rendering, retries and proxies. It waits for the crawl to finish and returns up to 500 pages. If it runs out of time, you get the pages finished so far and `partial` is `true`. For larger sites use `POST /crawl`. Each page costs 0.25 credits without a browser or 1 credit with `renderJS`, plus more when a proxy is needed. Use [Map](/endpoint/map) first to see what a crawl would visit.
  */
 export const crawlSyncApi = <ThrowOnError extends boolean = false>(
   options: Options<CrawlSyncApiData, ThrowOnError>,
@@ -565,6 +582,8 @@ export const crawlSyncApi = <ThrowOnError extends boolean = false>(
 
 /**
  * List crawls
+ *
+ * List the crawls started with your account. Filter by `status` and page through the results with `offset` and `limit`.
  */
 export const crawlListApi = <ThrowOnError extends boolean = false>(
   options?: Options<CrawlListApiData, ThrowOnError>,
@@ -579,6 +598,8 @@ export const crawlListApi = <ThrowOnError extends boolean = false>(
 
 /**
  * Start an asynchronous crawl
+ *
+ * Start a crawl as a background job and get a job `id` right away. Use it for large sites, up to 10,000 pages. Track the job with `GET /crawl/{id}`, or pass `webhookUrl` to be notified as it runs. If you pass `webhookUrl`, the response includes `webhookSecret` once, so store it. When the crawl finishes, read the pages from `GET /crawl/{id}` or download them as a ZIP with `GET /crawl/{id}/download`. The pages and the ZIP are deleted at `expiresAt`. Each page costs 0.25 credits without a browser or 1 credit with `renderJS`, plus more when a proxy is needed.
  */
 export const crawlStartApi = <ThrowOnError extends boolean = false>(
   options: Options<CrawlStartApiData, ThrowOnError>,
@@ -599,6 +620,8 @@ export const crawlStartApi = <ThrowOnError extends boolean = false>(
 
 /**
  * Get crawl status, progress, timing and pages
+ *
+ * Get the status of a crawl: progress, timing, credits and its pages. While the crawl is `queued` or `running`, `totalPages` can still grow until `discoveryComplete` is `true`. Each page has a `contentUrl`, a temporary signed link to its content. The links stop working at `linkExpiresAt`; call this endpoint again for fresh ones. The pages are paged with `offset` and `limit`. `failedPages` counts pages that could not be scraped. Use `GET /crawl/{id}/errors` to see why.
  */
 export const crawlStatusApi = <ThrowOnError extends boolean = false>(
   options: Options<CrawlStatusApiData, ThrowOnError>,
@@ -615,6 +638,8 @@ export const crawlStatusApi = <ThrowOnError extends boolean = false>(
 
 /**
  * List failed pages of a crawl with error details
+ *
+ * List the pages of a crawl that failed, with the error type, message, HTTP status and how many retries were used. `summary` counts failures by `errorType`. `crawlError` is set when the whole crawl failed, for example when credits ran out or no pages were found.
  */
 export const crawlErrorsApi = <ThrowOnError extends boolean = false>(
   options: Options<CrawlErrorsApiData, ThrowOnError>,
@@ -631,6 +656,8 @@ export const crawlErrorsApi = <ThrowOnError extends boolean = false>(
 
 /**
  * Show how a URL was reached from the seed
+ *
+ * Show how a URL was reached from the start URL: the chain of pages, seed first and the requested URL last. It shows the first link that led to each page, not every link. `found` is `false` if the URL is not part of the crawl.
  */
 export const crawlTraceApi = <ThrowOnError extends boolean = false>(
   options: Options<CrawlTraceApiData, ThrowOnError>,
@@ -645,6 +672,8 @@ export const crawlTraceApi = <ThrowOnError extends boolean = false>(
 
 /**
  * Cancel a running crawl
+ *
+ * Cancel a crawl that has not finished. Pages scraped so far stay available. Returns the crawl with the status `cancelled`.
  */
 export const crawlCancelApi = <ThrowOnError extends boolean = false>(
   options: Options<CrawlCancelApiData, ThrowOnError>,
@@ -661,6 +690,8 @@ export const crawlCancelApi = <ThrowOnError extends boolean = false>(
 
 /**
  * List webhook deliveries for a crawl
+ *
+ * List every webhook delivery for a crawl: the event, whether it was delivered, how many attempts were made and the last error. Use it to debug a webhook endpoint. See the [Webhooks guide](/guides/webhooks) for the event types.
  */
 export const crawlWebhooksApi = <ThrowOnError extends boolean = false>(
   options: Options<CrawlWebhooksApiData, ThrowOnError>,
@@ -677,6 +708,8 @@ export const crawlWebhooksApi = <ThrowOnError extends boolean = false>(
 
 /**
  * Get a ZIP of the crawled pages
+ *
+ * Get a temporary link to a ZIP of the crawled pages. The ZIP is built the first time you ask: the response is `202` with the status `building`, so call again shortly. When the status is `ready`, download the file from `downloadUrl` before `linkExpiresAt`; call this endpoint again for a fresh link. After the crawl's retention period (`availableUntil`) the ZIP is deleted and the endpoint answers `410`.
  */
 export const crawlDownloadApi = <ThrowOnError extends boolean = false>(
   options: Options<CrawlDownloadApiData, ThrowOnError>,
@@ -688,5 +721,81 @@ export const crawlDownloadApi = <ThrowOnError extends boolean = false>(
   >({
     security: [{ name: "x-api-key", type: "apiKey" }],
     url: "/crawl/{id}/download",
+    ...options,
+  });
+
+/**
+ * Scrape a list of URLs in the background
+ *
+ * Scrape a list of URLs in the background. It starts a job for up to 10,000 URLs and returns its `id` right away, so you don't wait for the pages. The scrape options (such as `format`, `renderJS`, the proxy settings, `extractionMode` and `aiPrompt`) apply to every URL. Duplicates are removed and not charged. Invalid URLs are skipped and listed in `invalidUrls`; the job is rejected only if no URL is valid. Each successful URL costs the same as one `POST /webscraping` call; failed URLs are free. Track the job with `GET /webscraping/async/{id}`, or pass `webhookUrl` to be notified as it runs. If you pass `webhookUrl`, the response includes `webhookSecret` once, so store it. Send an `Idempotency-Key` header so that retrying a request does not start, and charge, a second job.
+ */
+export const webScrapeAsyncStartApi = <ThrowOnError extends boolean = false>(
+  options: Options<WebScrapeAsyncStartApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    WebScrapeAsyncStartApiResponses,
+    WebScrapeAsyncStartApiErrors,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/webscraping/async",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Get the status and per-URL results of an async scrape job
+ *
+ * Get the status of an async scrape job: the counts, the credits, `expiresAt`, and a page of per-URL results. Each result has a `contentUrl`, a temporary signed link to the JSON result of that URL (`url`, `meta`, `data`, `aiResult` and `responseInfo`). The links stop working at `linkExpiresAt`; call this endpoint again for fresh ones. The results are paged with `offset` and `limit`. `failedUrls` counts URLs that could not be scraped, and each of those has an `error`.
+ */
+export const webScrapeAsyncStatusApi = <ThrowOnError extends boolean = false>(
+  options: Options<WebScrapeAsyncStatusApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    WebScrapeAsyncStatusApiResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/webscraping/async/{id}",
+    ...options,
+  });
+
+/**
+ * Cancel an async scrape job
+ *
+ * Cancel a job that has not finished. URLs that already finished stay available. Returns the job with the status `cancelled`.
+ */
+export const webScrapeAsyncCancelApi = <ThrowOnError extends boolean = false>(
+  options: Options<WebScrapeAsyncCancelApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    WebScrapeAsyncCancelApiResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/webscraping/async/{id}/cancel",
+    ...options,
+  });
+
+/**
+ * Get a ZIP of the scraped results
+ *
+ * Get a temporary link to a ZIP of the scraped results. The ZIP is built the first time you ask: the response is `202` with the status `building`, so call again shortly. When the status is `ready`, download the file from `downloadUrl` before `linkExpiresAt`; call this endpoint again for a fresh link. After the retention period (`availableUntil`) the ZIP is deleted and the endpoint answers `410`.
+ */
+export const webScrapeAsyncDownloadApi = <ThrowOnError extends boolean = false>(
+  options: Options<WebScrapeAsyncDownloadApiData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    WebScrapeAsyncDownloadApiResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [{ name: "x-api-key", type: "apiKey" }],
+    url: "/webscraping/async/{id}/download",
     ...options,
   });

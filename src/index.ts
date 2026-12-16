@@ -5,6 +5,7 @@ import * as sdk from "./generated/sdk.gen.js";
 import type {
   MetaScrapeDto,
   WebScrapeDto,
+  WebScrapeAsyncRequestDto,
   DnsRecordDto,
   ScreenshotDto,
   SiteStatusDto,
@@ -90,6 +91,68 @@ export class GeekflareClient {
       await sdk.webScrape({
         client: this.client,
         body,
+      }),
+    );
+  }
+
+  // Async Web Scraping APIs
+
+  /**
+   * Start a job that scrapes up to 10,000 URLs. Returns the job with its id.
+   * Retrying with the same idempotencyKey returns the first job instead of
+   * starting and charging a second one.
+   */
+  async webScrapeAsync(
+    body: WebScrapeAsyncRequestDto,
+    options: { idempotencyKey?: string } = {},
+  ) {
+    return this.unwrap(
+      await sdk.webScrapeAsyncStartApi({
+        client: this.client,
+        body,
+        ...(options.idempotencyKey && {
+          headers: { "Idempotency-Key": options.idempotencyKey },
+        }),
+      }),
+    );
+  }
+
+  /**
+   * Get the progress and results of a job. Each result links to its content in
+   * contentUrl.
+   */
+  async webScrapeAsyncStatus(
+    options: OperationOptions<typeof sdk.webScrapeAsyncStatusApi>,
+  ) {
+    return this.unwrap(
+      await sdk.webScrapeAsyncStatusApi({
+        ...options,
+        client: this.client,
+      }),
+    );
+  }
+
+  async webScrapeAsyncCancel(
+    options: OperationOptions<typeof sdk.webScrapeAsyncCancelApi>,
+  ) {
+    return this.unwrap(
+      await sdk.webScrapeAsyncCancelApi({
+        ...options,
+        client: this.client,
+      }),
+    );
+  }
+
+  /**
+   * Get a ZIP of all results. Call again while the status is building.
+   */
+  async webScrapeAsyncDownload(
+    options: OperationOptions<typeof sdk.webScrapeAsyncDownloadApi>,
+  ) {
+    return this.unwrap(
+      await sdk.webScrapeAsyncDownloadApi({
+        ...options,
+        client: this.client,
       }),
     );
   }
@@ -365,6 +428,7 @@ export class GeekflareClient {
 export type {
   MetaScrapeDto,
   WebScrapeDto,
+  WebScrapeAsyncRequestDto,
   DnsRecordDto,
   ScreenshotDto,
   SiteStatusDto,
