@@ -314,6 +314,10 @@ export type WebScrapeDto = {
    */
   waitTime?: number;
   /**
+   * Include the target site's status code, the response headers of the final URL, the redirect chain and the final URL in a `responseInfo` field of the response. The page is always fetched with a browser navigation so the real status code and headers can be captured. This is separate from `renderJS`, which only controls whether JavaScript is executed, so `meta.renderJS` can still be `false`. When the unblocker fallback is used, headers come from the unblocker and no redirect chain is available.
+   */
+  includeResponseInfo?: boolean;
+  /**
    * Extraction mode. JSON output is used automatically when an extraction mode is requested — you don't need to set `format` to `json`. Set to `template` to use a ready-made extraction template instead of a custom schema — see the `template` field.
    */
   extractionMode?: "default" | "cssSchema" | "xpathSchema" | "template";
@@ -326,7 +330,7 @@ export type WebScrapeDto = {
    */
   extractionSchema?: ExtractionSchemaDto;
   /**
-   * Ask AI to extract or analyze the scraped page. Always runs against the Markdown of the page regardless of the format field. Adds +7 credits on top of the base scraping cost.
+   * Ask AI to extract or analyze the scraped page. Always runs against the Markdown of the page regardless of the format field. Costs 8 credits per request in total.
    */
   aiPrompt?:
     | ({
@@ -422,6 +426,66 @@ export type WebScrapeMetaDto = {
    * The aiPrompt.type used for this request, if any
    */
   aiPromptType?: string;
+  /**
+   * Which source the template data was detected from (json-ld, microdata, rdfa, run-params, data-layer, opengraph). Null if nothing was detected.
+   */
+  templateSource?: string;
+  /**
+   * Non-fatal warning about this request
+   */
+  warning?: string;
+};
+
+export type WebScrapeRedirectHopDto = {
+  /**
+   * URL that responded with a redirect
+   */
+  url: string;
+  /**
+   * HTTP status code of the redirect response
+   */
+  statusCode: {
+    [key: string]: unknown;
+  };
+  /**
+   * Location header of the redirect response
+   */
+  location?: {
+    [key: string]: unknown;
+  };
+};
+
+export type ResponseInfoDto = {
+  /**
+   * HTTP status code of the final response (the page whose content is returned)
+   */
+  statusCode: {
+    [key: string]: unknown;
+  };
+  /**
+   * HTTP status code of the first response for the submitted URL (e.g. 301). Equals statusCode when there was no redirect.
+   */
+  initialStatusCode: {
+    [key: string]: unknown;
+  };
+  /**
+   * Response headers of the final URL (lowercase names)
+   */
+  headers: {
+    [key: string]: unknown;
+  };
+  /**
+   * URL after all redirects
+   */
+  finalUrl: string;
+  /**
+   * Whether the submitted URL redirected
+   */
+  redirected: boolean;
+  /**
+   * Redirecting hops in order, excluding the final response. Empty when there was no redirect.
+   */
+  redirectChain: Array<WebScrapeRedirectHopDto>;
 };
 
 export type WebScrapeResponseDto = {
@@ -455,6 +519,10 @@ export type WebScrapeResponseDto = {
   aiResult?: {
     [key: string]: unknown;
   };
+  /**
+   * Target site status code, final response headers, redirect chain and final URL. Only present when includeResponseInfo=true.
+   */
+  responseInfo?: ResponseInfoDto;
 };
 
 export type DnsRecordDto = {
@@ -2957,18 +3025,37 @@ export type DiscoveryRequestDto = {
    */
   url: string;
   /**
-   * Max hops from the seed URL
+   * Max hops from the seed URL, up to 10. The start URL is depth 0.
    */
   maxDepth?: number;
+  /**
+   * The most URLs to return, up to 10,000. Discovery stops once this many are found and the result is marked `partial`.
+   */
   maxPages?: number;
+  /**
+   * Follow links to other domains.
+   */
   includeExternal?: boolean;
+  /**
+   * Only list URLs that match one of these patterns, for example `/blog*`.
+   */
   allowPatterns?: Array<string>;
+  /**
+   * Skip URLs that match one of these patterns, for example `/tag*` or `/login`.
+   */
   denyPatterns?: Array<string>;
+  /**
+   * Seconds to keep looking before returning what has been found so far. The result is then marked `partial`.
+   */
   timeout?: number;
   /**
-   * HTTPS URL that receives job events. Only used by async jobs.
+   * HTTPS URL that receives job events. Only used by async jobs. See the [Webhooks guide](/guides/webhooks).
    */
   webhookUrl?: string;
+  /**
+   * How sitemaps are used. "include" reads the sitemap (from robots.txt, else /sitemap.xml) and follows links, merging both. "skip" only follows links. "only" uses the sitemap and does not follow links. Needs maxDepth of 1 or more.
+   */
+  sitemap?: "include" | "skip" | "only";
 };
 
 export type DiscoveryMetaDto = {
@@ -2980,6 +3067,7 @@ export type DiscoveryMetaDto = {
    * Test details object
    */
   test: TestMetaDto;
+  sitemap?: "include" | "skip" | "only";
 };
 
 export type DiscoveredUrlDto = {
@@ -2988,11 +3076,18 @@ export type DiscoveredUrlDto = {
     [key: string]: unknown;
   };
   depth: number;
+  /**
+   * How the URL was found: listed in a sitemap, found by following links, or both. "sitemap" alone marks a page nothing links to (an orphan page). The start URL counts as "link".
+   */
+  source?: "sitemap" | "link" | "both";
 };
 
 export type DiscoveryDataDto = {
   urls: Array<DiscoveredUrlDto>;
   count: number;
+  /**
+   * URLs that could not be reached or returned a server error (`5xx`). A `4xx` such as `404` is not counted, so check each URL's `status` to find broken pages.
+   */
   failedCount: number;
   elapsedSeconds: number;
   partial: boolean;
@@ -3033,8 +3128,17 @@ export type DiscoveryResponseDto = {
 
 export type DiscoveryJobResponseDto = {
   id: string;
-  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  status:
+    | "queued"
+    | "running"
+    | "on_hold"
+    | "completed"
+    | "failed"
+    | "cancelled";
   count?: number;
+  /**
+   * URLs that could not be reached or returned a server error (`5xx`). A `4xx` such as `404` is not counted, so check each URL's `status` to find broken pages.
+   */
   failedCount?: number;
   partial?: boolean;
   urls?: Array<DiscoveredUrlDto>;
@@ -3059,20 +3163,35 @@ export type DiscoveryJobResponseDto = {
 
 export type CrawlStartRequestDto = {
   /**
-   * Target URL
+   * Where the crawl starts. Any public URL, or a sitemap URL to crawl every page in it.
    */
   url: string;
   /**
-   * Max hops from the seed URL
+   * How many links away from the start URL to follow. The start URL is depth 0, so `0` crawls only that page.
    */
   maxDepth?: number;
+  /**
+   * The most pages to crawl. Up to 500 for `POST /crawl/sync` and up to 10,000 for `POST /crawl`. Discovery stops once this many pages are found and the crawl is marked partial.
+   */
   maxPages?: number;
+  /**
+   * Follow links to other domains.
+   */
   includeExternal?: boolean;
+  /**
+   * Only crawl URLs that match one of these patterns, for example `/docs*`.
+   */
   allowPatterns?: Array<string>;
+  /**
+   * Skip URLs that match one of these patterns, for example `/tag*` or `/login`.
+   */
   denyPatterns?: Array<string>;
+  /**
+   * Seconds to wait before returning the pages finished so far. The result is then marked `partial`.
+   */
   timeout?: number;
   /**
-   * HTTPS URL that receives job events. Only used by async jobs.
+   * HTTPS URL that receives job events. Only used by `POST /crawl`. See the [Webhooks guide](/guides/webhooks).
    */
   webhookUrl?: string;
   /**
@@ -3084,24 +3203,27 @@ export type CrawlStartRequestDto = {
    */
   blockAds?: boolean;
   /**
-   * Whether to render JavaScript
+   * Render pages in a headless browser. Set to `false` for static sites: it is faster and costs less per page.
    */
   renderJS?: boolean;
   /**
-   * Proxy country code to route the request
+   * Country code (ISO alpha-2) to crawl through a proxy in, for example `us`. Pages that succeed through a proxy cost extra credits.
    */
   proxyCountry?: string;
+  /**
+   * Output format of each page.
+   */
   format?: "markdown" | "html";
   /**
    * Retries per page before it is counted as failed
    */
   maxRetries?: number;
   /**
-   * Pages that succeed through a proxy cost extra credits
+   * `auto` uses a proxy only for pages that block the crawler. `true` always uses one. `false` never does. Pages that succeed through a proxy cost extra credits.
    */
   proxyMode?: "auto" | "true" | "false";
   /**
-   * Defaults to started, on_hold, resumed, completed, failed and cancelled. Add crawl.page for one call per page.
+   * Which events to send to `webhookUrl`. Defaults to `crawl.started`, `crawl.on_hold`, `crawl.resumed`, `crawl.completed`, `crawl.failed` and `crawl.cancelled`. Add `crawl.page` for one call per page.
    */
   webhookEvents?: Array<
     | "crawl.started"
@@ -3112,6 +3234,10 @@ export type CrawlStartRequestDto = {
     | "crawl.failed"
     | "crawl.cancelled"
   >;
+  /**
+   * How sitemaps are used. "include" reads the sitemap (from robots.txt, else /sitemap.xml) and follows links, merging both. "skip" only follows links. "only" uses the sitemap and does not follow links. Needs maxDepth of 1 or more.
+   */
+  sitemap?: "include" | "skip" | "only";
 };
 
 export type CrawlSyncMetaDto = {
@@ -3129,7 +3255,12 @@ export type CrawlSyncMetaDto = {
 export type CrawlSyncPageDto = {
   url: string;
   status:
-    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
+    | "queued"
+    | "running"
+    | "on_hold"
+    | "completed"
+    | "failed"
+    | "cancelled";
   depth: number;
   /**
    * The target site's HTTP status. A 404 here is still a successful scrape.
@@ -3237,7 +3368,12 @@ export type CrawlCreditsDto = {
 export type CrawlPageDto = {
   url: string;
   status:
-    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
+    | "queued"
+    | "running"
+    | "on_hold"
+    | "completed"
+    | "failed"
+    | "cancelled";
   depth: number;
   /**
    * The target site's HTTP status. A 404 here is still a successful scrape.
@@ -3287,7 +3423,14 @@ export type WebhookDeliveryDto = {
     | "crawl.failed"
     | "crawl.cancelled"
     | "map.completed"
-    | "map.failed";
+    | "map.failed"
+    | "webscraping.started"
+    | "webscraping.page"
+    | "webscraping.on_hold"
+    | "webscraping.resumed"
+    | "webscraping.completed"
+    | "webscraping.failed"
+    | "webscraping.cancelled";
   status: "pending" | "delivered" | "failed";
   attempts: number;
   lastHttpStatus?: {
@@ -3320,7 +3463,12 @@ export type CrawlJobResponseDto = {
    * on_hold means the crawl is paused: credits ran out or billing is unavailable (it continues by itself when credits are added and fails if holdExpiresAt passes first), or it is paused for maintenance and continues by itself afterwards (holdReason maintenance, no holdExpiresAt). The pages scraped so far stay available.
    */
   status:
-    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
+    | "queued"
+    | "running"
+    | "on_hold"
+    | "completed"
+    | "failed"
+    | "cancelled";
   url: string;
   totalPages: number;
   completedPages: number;
@@ -3416,7 +3564,12 @@ export type CrawlErrorDto = {
 export type CrawlErrorsResponseDto = {
   id: string;
   status:
-    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
+    | "queued"
+    | "running"
+    | "on_hold"
+    | "completed"
+    | "failed"
+    | "cancelled";
   /**
    * Crawl-level error, for example credits exhausted or no pages discovered
    */
@@ -3437,7 +3590,12 @@ export type CrawlTraceStepDto = {
    */
   discoveredVia?: "seed" | "html" | "sitemap" | "text";
   status:
-    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
+    | "queued"
+    | "running"
+    | "on_hold"
+    | "completed"
+    | "failed"
+    | "cancelled";
   httpStatusCode?: {
     [key: string]: unknown;
   };
@@ -3508,6 +3666,237 @@ export type CrawlArchiveResponseDto = {
   };
 };
 
+export type WebScrapeAsyncRequestDto = {
+  /**
+   * Device type to emulate. Defaults to desktop.
+   */
+  device?: "desktop" | "mobile";
+  /**
+   * Whether to block ads
+   */
+  blockAds?: boolean;
+  /**
+   * Whether to render JavaScript. If omitted, rendering is automatic: the page is fetched without a browser first, and JavaScript is only rendered if the page needs it. Set explicitly to true or false to force rendering on or off.
+   */
+  renderJS?: boolean;
+  /**
+   * Controls when a proxy is used. `auto` (default) tries without a proxy first and retries through one if the site blocks the request, `true` always uses a proxy, `false` never uses one. `proxyMode` is optional — to route through a proxy in a specific country, you can set `proxyCountry` on its own.
+   */
+  proxyMode?: boolean | "auto";
+  /**
+   * Country code (ISO alpha-2) to route the request through a proxy in. Can be used on its own — `proxyMode` is not required. Combine it with `proxyMode` if you want control over when the proxy is used.
+   */
+  proxyCountry?: string;
+  /**
+   * Format(s) of the scraped result. Comma-separated or array. Defaults to html-llm. markdown is recommended for most use cases.
+   */
+  format?: Array<
+    | "html"
+    | "markdown"
+    | "json"
+    | "markdown-llm"
+    | "html-llm"
+    | "text"
+    | "text-llm"
+  >;
+  /**
+   * Whether to get response in file format
+   */
+  fileOutput?: boolean;
+  /**
+   * Enable stealth mode to bypass basic bot detection (removes webdriver signals, patches navigator properties)
+   */
+  stealth?: boolean;
+  /**
+   * Seconds to wait after page load before capturing content. Helps bypass lazy-loaded content and bot checks.
+   */
+  waitTime?: number;
+  /**
+   * Include the target site's status code, the response headers of the final URL, the redirect chain and the final URL in a `responseInfo` field of the response. The page is always fetched with a browser navigation so the real status code and headers can be captured. This is separate from `renderJS`, which only controls whether JavaScript is executed, so `meta.renderJS` can still be `false`. When the unblocker fallback is used, headers come from the unblocker and no redirect chain is available.
+   */
+  includeResponseInfo?: boolean;
+  /**
+   * Extraction mode. JSON output is used automatically when an extraction mode is requested — you don't need to set `format` to `json`. Set to `template` to use a ready-made extraction template instead of a custom schema — see the `template` field.
+   */
+  extractionMode?: "default" | "cssSchema" | "xpathSchema" | "template";
+  /**
+   * Extraction template to use when extractionMode is `template` (ignored otherwise, and has no effect unless extractionMode is set to `template`). Accepts `product` (extracts product info: title, brand, pricing, availability, images, ratings) or `contact` (extracts contact info: company, locations, emails, phones, social profiles).
+   */
+  template?: string;
+  /**
+   * Extraction schema (optional in default mode, required in css/xpath)
+   */
+  extractionSchema?: ExtractionSchemaDto;
+  /**
+   * Ask AI to extract or analyze the scraped page. Always runs against the Markdown of the page regardless of the format field. Costs 8 credits per request in total.
+   */
+  aiPrompt?:
+    | ({
+        type: "prompt";
+      } & PromptAiPromptDto)
+    | ({
+        type: "schema";
+      } & SchemaAiPromptDto)
+    | ({
+        type: "listing";
+      } & ListingAiPromptDto)
+    | ({
+        type: "summary";
+      } & SummaryAiPromptDto)
+    | ({
+        type: "sentiment";
+      } & SentimentAiPromptDto)
+    | ({
+        type: "keywords";
+      } & KeywordsAiPromptDto);
+  /**
+   * URLs to scrape. One URL is a list of one. Duplicates are removed and not charged. Invalid URLs are skipped and listed in `invalidUrls`; the job is rejected only if no URL is valid. Every other option applies to every URL.
+   */
+  urls: Array<string>;
+  /**
+   * HTTPS URL that receives signed job events. See the [Webhooks guide](/guides/webhooks).
+   */
+  webhookUrl?: string;
+  /**
+   * Which events to send to `webhookUrl`. Defaults to `webscraping.started`, `webscraping.on_hold`, `webscraping.resumed`, `webscraping.completed`, `webscraping.failed` and `webscraping.cancelled`. Add `webscraping.page` for one call per URL.
+   */
+  webhookEvents?: Array<
+    | "webscraping.started"
+    | "webscraping.page"
+    | "webscraping.on_hold"
+    | "webscraping.resumed"
+    | "webscraping.completed"
+    | "webscraping.failed"
+    | "webscraping.cancelled"
+  >;
+};
+
+export type WebScrapeAsyncInvalidUrlDto = {
+  url: string;
+  /**
+   * Why the URL was skipped.
+   */
+  reason: string;
+};
+
+export type WebScrapeAsyncCreditsDto = {
+  /**
+   * Cost of all accepted URLs at the base per-URL rate of /webscraping. Proxy surcharges are added as URLs complete.
+   */
+  estimated: number;
+  /**
+   * Credits actually charged so far, including proxy surcharges
+   */
+  consumed: number;
+};
+
+export type WebScrapeAsyncResultDto = {
+  url: string;
+  status:
+    | "queued"
+    | "running"
+    | "on_hold"
+    | "completed"
+    | "failed"
+    | "cancelled";
+  /**
+   * Temporary signed link to the JSON result of this URL ({ url, meta, data, aiResult, responseInfo }). Call GET /webscraping/async/{id} again for a fresh link. Null once the content has expired.
+   */
+  contentUrl?: string;
+  durationMs?: number;
+  error?: string;
+  /**
+   * Whether a proxy was needed for this URL
+   */
+  proxyUsed?: boolean;
+  /**
+   * Credits charged for this URL. Failed URLs are free.
+   */
+  credits?: number;
+};
+
+export type WebScrapeAsyncJobResponseDto = {
+  id: string;
+  /**
+   * on_hold means the job is paused because credits ran out or billing is unavailable. It continues by itself when credits are added and fails if holdExpiresAt passes first. Results so far stay available.
+   */
+  status:
+    | "queued"
+    | "running"
+    | "on_hold"
+    | "completed"
+    | "failed"
+    | "cancelled";
+  /**
+   * Unique valid URLs accepted into the job
+   */
+  totalUrls: number;
+  completedUrls: number;
+  /**
+   * Always present and never subtracted from totalUrls
+   */
+  failedUrls: number;
+  /**
+   * Duplicate URLs that were removed and are not charged
+   */
+  duplicateUrls: number;
+  /**
+   * URLs that were skipped, with the reason
+   */
+  invalidUrls: Array<WebScrapeAsyncInvalidUrlDto>;
+  credits: WebScrapeAsyncCreditsDto;
+  results?: Array<WebScrapeAsyncResultDto>;
+  pagination?: CrawlPaginationDto;
+  holdReason?: "credits" | "billing";
+  /**
+   * While on hold: when the job fails if credits have not been added.
+   */
+  holdExpiresAt?: string;
+  /**
+   * When the results of the job are deleted. Set once the job has finished.
+   */
+  expiresAt?: string;
+  contentStatus: "available" | "expired";
+  /**
+   * When the contentUrl links in this response stop working. Never later than expiresAt.
+   */
+  linkExpiresAt?: string;
+  /**
+   * Present when the job has a webhookUrl.
+   */
+  webhook?: CrawlWebhookInfoDto;
+  error?: string;
+  createdAt?: string;
+  startedAt?: string;
+  completedAt?: string;
+  /**
+   * Signing secret. Returned once, when the job is created.
+   */
+  webhookSecret?: string;
+};
+
+export type WebScrapeAsyncArchiveResponseDto = {
+  id: string;
+  status: "building" | "ready" | "failed";
+  /**
+   * Temporary link to the ZIP. Present when status is ready.
+   */
+  downloadUrl?: string;
+  /**
+   * When downloadUrl stops working. Call the endpoint again for a fresh link.
+   */
+  linkExpiresAt?: string;
+  /**
+   * When the ZIP is deleted: the end of the retention period. After it the endpoint answers 410.
+   */
+  availableUntil?: string;
+  sizeBytes?: number;
+  /**
+   * Why the build failed. Call with retry=true to try again.
+   */
+  error?: string;
+};
+
 export type MetaScrapeData = {
   body: MetaScrapeDto;
   path?: never;
@@ -3569,7 +3958,7 @@ export type WebScrapeResponses = {
   /**
    * Successfully scraped webpage
    */
-  200: WebScrapeResponseDto;
+  201: WebScrapeResponseDto;
 };
 
 export type WebScrapeResponse = WebScrapeResponses[keyof WebScrapeResponses];
@@ -4110,7 +4499,7 @@ export type MapApiResponses = {
   /**
    * Map completed successfully
    */
-  200: DiscoveryResponseDto;
+  201: DiscoveryResponseDto;
 };
 
 export type MapApiResponse = MapApiResponses[keyof MapApiResponses];
@@ -4135,7 +4524,7 @@ export type MapAsyncApiResponses = {
   /**
    * Map job queued
    */
-  202: DiscoveryJobResponseDto;
+  201: DiscoveryJobResponseDto;
 };
 
 export type MapAsyncApiResponse =
@@ -4144,6 +4533,9 @@ export type MapAsyncApiResponse =
 export type MapAsyncStatusApiData = {
   body?: never;
   path: {
+    /**
+     * The job `id` returned by `POST /map/async`.
+     */
     id: string;
   };
   query?: never;
@@ -4177,7 +4569,10 @@ export type CrawlSyncApiErrors = {
 export type CrawlSyncApiError = CrawlSyncApiErrors[keyof CrawlSyncApiErrors];
 
 export type CrawlSyncApiResponses = {
-  200: CrawlSyncResponseDto;
+  /**
+   * Crawl result. `partial` is `true` when a limit cut the crawl short.
+   */
+  201: CrawlSyncResponseDto;
 };
 
 export type CrawlSyncApiResponse =
@@ -4187,14 +4582,32 @@ export type CrawlListApiData = {
   body?: never;
   path?: never;
   query?: {
-    offset?: unknown;
-    limit?: unknown;
-    status?: unknown;
+    /**
+     * Number of items to skip. Use it with `limit` to page through the results.
+     */
+    offset?: number;
+    /**
+     * Number of items to return. Defaults to 50. Maximum 100.
+     */
+    limit?: number;
+    /**
+     * Only list crawls with this status.
+     */
+    status?:
+      | "queued"
+      | "running"
+      | "on_hold"
+      | "completed"
+      | "failed"
+      | "cancelled";
   };
   url: "/crawl";
 };
 
 export type CrawlListApiResponses = {
+  /**
+   * A page of crawls.
+   */
   200: CrawlListResponseDto;
 };
 
@@ -4218,7 +4631,10 @@ export type CrawlStartApiErrors = {
 export type CrawlStartApiError = CrawlStartApiErrors[keyof CrawlStartApiErrors];
 
 export type CrawlStartApiResponses = {
-  202: CrawlJobResponseDto;
+  /**
+   * Crawl queued. Track it with `GET /crawl/{id}`.
+   */
+  201: CrawlJobResponseDto;
 };
 
 export type CrawlStartApiResponse =
@@ -4227,16 +4643,28 @@ export type CrawlStartApiResponse =
 export type CrawlStatusApiData = {
   body?: never;
   path: {
+    /**
+     * The crawl `id` returned by `POST /crawl`.
+     */
     id: string;
   };
   query?: {
-    offset?: unknown;
-    limit?: unknown;
+    /**
+     * Number of items to skip. Use it with `limit` to page through the results.
+     */
+    offset?: number;
+    /**
+     * Number of items to return. Defaults to 50.
+     */
+    limit?: number;
   };
   url: "/crawl/{id}";
 };
 
 export type CrawlStatusApiResponses = {
+  /**
+   * Crawl status and pages.
+   */
   200: CrawlJobResponseDto;
 };
 
@@ -4246,17 +4674,32 @@ export type CrawlStatusApiResponse =
 export type CrawlErrorsApiData = {
   body?: never;
   path: {
+    /**
+     * The crawl `id` returned by `POST /crawl`.
+     */
     id: string;
   };
   query?: {
-    offset?: unknown;
-    limit?: unknown;
-    errorType?: unknown;
+    /**
+     * Number of items to skip. Use it with `limit` to page through the results.
+     */
+    offset?: number;
+    /**
+     * Number of items to return. Defaults to 50.
+     */
+    limit?: number;
+    /**
+     * Only list errors of this type. Use a value from `summary[].errorType`.
+     */
+    errorType?: string;
   };
   url: "/crawl/{id}/errors";
 };
 
 export type CrawlErrorsApiResponses = {
+  /**
+   * Failed pages.
+   */
   200: CrawlErrorsResponseDto;
 };
 
@@ -4266,15 +4709,24 @@ export type CrawlErrorsApiResponse =
 export type CrawlTraceApiData = {
   body?: never;
   path: {
+    /**
+     * The crawl `id` returned by `POST /crawl`.
+     */
     id: string;
   };
   query: {
-    url: unknown;
+    /**
+     * The page URL to trace, URL-encoded. It must be one of the URLs in the crawl.
+     */
+    url: string;
   };
   url: "/crawl/{id}/trace";
 };
 
 export type CrawlTraceApiResponses = {
+  /**
+   * How the URL was reached.
+   */
   200: CrawlTraceResponseDto;
 };
 
@@ -4284,6 +4736,9 @@ export type CrawlTraceApiResponse =
 export type CrawlCancelApiData = {
   body?: never;
   path: {
+    /**
+     * The crawl `id` returned by `POST /crawl`.
+     */
     id: string;
   };
   query?: never;
@@ -4291,7 +4746,10 @@ export type CrawlCancelApiData = {
 };
 
 export type CrawlCancelApiResponses = {
-  200: CrawlJobResponseDto;
+  /**
+   * The cancelled crawl.
+   */
+  201: CrawlJobResponseDto;
 };
 
 export type CrawlCancelApiResponse =
@@ -4300,16 +4758,28 @@ export type CrawlCancelApiResponse =
 export type CrawlWebhooksApiData = {
   body?: never;
   path: {
+    /**
+     * The crawl `id` returned by `POST /crawl`.
+     */
     id: string;
   };
   query?: {
-    offset?: unknown;
-    limit?: unknown;
+    /**
+     * Number of items to skip. Use it with `limit` to page through the results.
+     */
+    offset?: number;
+    /**
+     * Number of items to return. Defaults to 50.
+     */
+    limit?: number;
   };
   url: "/crawl/{id}/webhooks";
 };
 
 export type CrawlWebhooksApiResponses = {
+  /**
+   * Webhook deliveries.
+   */
   200: WebhookDeliveriesResponseDto;
 };
 
@@ -4319,24 +4789,147 @@ export type CrawlWebhooksApiResponse =
 export type CrawlDownloadApiData = {
   body?: never;
   path: {
+    /**
+     * The crawl `id` returned by `POST /crawl`.
+     */
     id: string;
   };
   query?: {
     /**
-     * Set to true to rebuild after a failed build
+     * Set to `true` to rebuild the ZIP after a failed build.
      */
-    retry?: unknown;
+    retry?: boolean;
   };
   url: "/crawl/{id}/download";
 };
 
 export type CrawlDownloadApiResponses = {
+  /**
+   * The ZIP is ready.
+   */
   200: CrawlArchiveResponseDto;
   /**
-   * Archive is being built. Call again shortly.
+   * The ZIP is being built. Call again shortly.
    */
   202: CrawlArchiveResponseDto;
 };
 
 export type CrawlDownloadApiResponse =
   CrawlDownloadApiResponses[keyof CrawlDownloadApiResponses];
+
+export type WebScrapeAsyncStartApiData = {
+  body: WebScrapeAsyncRequestDto;
+  headers?: {
+    /**
+     * A retried submit with the same key returns the first job instead of starting and charging a second one.
+     */
+    "Idempotency-Key"?: string;
+  };
+  path?: never;
+  query?: never;
+  url: "/webscraping/async";
+};
+
+export type WebScrapeAsyncStartApiErrors = {
+  /**
+   * Invalid URL.
+   */
+  400: BaseErrorResponseDto;
+};
+
+export type WebScrapeAsyncStartApiError =
+  WebScrapeAsyncStartApiErrors[keyof WebScrapeAsyncStartApiErrors];
+
+export type WebScrapeAsyncStartApiResponses = {
+  /**
+   * Job queued. Track it with `GET /webscraping/async/{id}`.
+   */
+  201: WebScrapeAsyncJobResponseDto;
+};
+
+export type WebScrapeAsyncStartApiResponse =
+  WebScrapeAsyncStartApiResponses[keyof WebScrapeAsyncStartApiResponses];
+
+export type WebScrapeAsyncStatusApiData = {
+  body?: never;
+  path: {
+    /**
+     * The job `id` returned by `POST /webscraping/async`.
+     */
+    id: string;
+  };
+  query?: {
+    /**
+     * Number of results to skip. Use it with `limit` to page through the results.
+     */
+    offset?: number;
+    /**
+     * Number of items to return. Defaults to 50.
+     */
+    limit?: number;
+  };
+  url: "/webscraping/async/{id}";
+};
+
+export type WebScrapeAsyncStatusApiResponses = {
+  /**
+   * Job status and results.
+   */
+  200: WebScrapeAsyncJobResponseDto;
+};
+
+export type WebScrapeAsyncStatusApiResponse =
+  WebScrapeAsyncStatusApiResponses[keyof WebScrapeAsyncStatusApiResponses];
+
+export type WebScrapeAsyncCancelApiData = {
+  body?: never;
+  path: {
+    /**
+     * The job `id` returned by `POST /webscraping/async`.
+     */
+    id: string;
+  };
+  query?: never;
+  url: "/webscraping/async/{id}/cancel";
+};
+
+export type WebScrapeAsyncCancelApiResponses = {
+  /**
+   * The cancelled job.
+   */
+  201: WebScrapeAsyncJobResponseDto;
+};
+
+export type WebScrapeAsyncCancelApiResponse =
+  WebScrapeAsyncCancelApiResponses[keyof WebScrapeAsyncCancelApiResponses];
+
+export type WebScrapeAsyncDownloadApiData = {
+  body?: never;
+  path: {
+    /**
+     * The job `id` returned by `POST /webscraping/async`.
+     */
+    id: string;
+  };
+  query?: {
+    /**
+     * Set to `true` to rebuild the ZIP after a failed build.
+     */
+    retry?: boolean;
+  };
+  url: "/webscraping/async/{id}/download";
+};
+
+export type WebScrapeAsyncDownloadApiResponses = {
+  /**
+   * The ZIP is ready.
+   */
+  200: WebScrapeAsyncArchiveResponseDto;
+  /**
+   * Archive is being built. Call again shortly.
+   */
+  202: WebScrapeAsyncArchiveResponseDto;
+};
+
+export type WebScrapeAsyncDownloadApiResponse =
+  WebScrapeAsyncDownloadApiResponses[keyof WebScrapeAsyncDownloadApiResponses];

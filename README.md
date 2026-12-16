@@ -64,6 +64,38 @@ console.log(result);
 | `client.mtr(body)`       | Perform an MTR network diagnostic |
 | `client.ping(body)`      | Perform an ICMP ping test         |
 
+### Async Web Scraping
+
+Scrape up to 10,000 URLs in one background job.
+
+| Method                                   | Description                                        |
+| ---------------------------------------- | -------------------------------------------------- |
+| `client.webScrapeAsync(body, options)`   | Start a job. `options` can set an `idempotencyKey` |
+| `client.webScrapeAsyncStatus(options)`   | Get progress and results, with a link to each page |
+| `client.webScrapeAsyncCancel(options)`   | Cancel a running job                               |
+| `client.webScrapeAsyncDownload(options)` | Get a ZIP of all results                           |
+
+```typescript
+let job = await client.webScrapeAsync({
+  urls: [
+    "https://testingurl.dev/scraping/tables/simple",
+    "https://testingurl.dev/scraping/js-rendered",
+  ],
+  format: ["markdown"],
+});
+
+while (job.status === "queued" || job.status === "running") {
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  job = await client.webScrapeAsyncStatus({ path: { id: job.id } });
+}
+
+for (const result of job.results ?? []) {
+  console.log(result.url, result.status, result.contentUrl);
+}
+```
+
+A job that runs out of credits changes to `on_hold` and continues when credits are added.
+
 ### Website Mapping
 
 | Method                           | Description                                                  |
