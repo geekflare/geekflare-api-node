@@ -131,7 +131,7 @@ export type PromptAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "prompt";
+  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
   /**
    * Open-ended question about the page
    */
@@ -142,7 +142,7 @@ export type SchemaAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "schema";
+  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
   /**
    * JSON Schema-like object describing fields to extract
    */
@@ -155,7 +155,7 @@ export type ListingAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "listing";
+  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
   /**
    * JSON Schema-like object describing each item to extract from a listing/category page
    */
@@ -172,7 +172,7 @@ export type SummaryAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "summary";
+  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
   /**
    * Summary style
    */
@@ -191,7 +191,7 @@ export type SentimentAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "sentiment";
+  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
   /**
    * Aspects to score individually (aspect-based sentiment). If omitted, only overall sentiment is returned.
    */
@@ -202,7 +202,7 @@ export type KeywordsAiPromptDto = {
   /**
    * AI extraction mode
    */
-  type: "keywords";
+  type: "prompt" | "schema" | "listing" | "summary" | "sentiment" | "keywords";
   /**
    * Maximum number of keywords to return
    */
@@ -219,7 +219,7 @@ export type DefaultExtractionFieldDto = {
    */
   title: string;
   /**
-   * Static text, number or boolean to assign to this field
+   * Static value to assign to this field
    */
   value: string | number | boolean;
 };
@@ -442,30 +442,22 @@ export type WebScrapeRedirectHopDto = {
   /**
    * HTTP status code of the redirect response
    */
-  statusCode: {
-    [key: string]: unknown;
-  };
+  statusCode: number;
   /**
    * Location header of the redirect response
    */
-  location?: {
-    [key: string]: unknown;
-  };
+  location?: string;
 };
 
 export type ResponseInfoDto = {
   /**
    * HTTP status code of the final response (the page whose content is returned)
    */
-  statusCode: {
-    [key: string]: unknown;
-  };
+  statusCode: number;
   /**
    * HTTP status code of the first response for the submitted URL (e.g. 301). Equals statusCode when there was no redirect.
    */
-  initialStatusCode: {
-    [key: string]: unknown;
-  };
+  initialStatusCode: number;
   /**
    * Response headers of the final URL (lowercase names)
    */
@@ -1209,33 +1201,23 @@ export type DetectedServiceDto = {
   /**
    * Service name (e.g. "ssh", "http")
    */
-  name?: {
-    [key: string]: unknown;
-  };
+  name?: string;
   /**
    * Product name (e.g. "OpenSSH")
    */
-  product?: {
-    [key: string]: unknown;
-  };
+  product?: string;
   /**
    * Product version string
    */
-  version?: {
-    [key: string]: unknown;
-  };
+  version?: string;
   /**
    * Additional context nmap reports alongside the match
    */
-  extraInfo?: {
-    [key: string]: unknown;
-  };
+  extraInfo?: string;
   /**
    * Inferred OS family, if determinable
    */
-  osType?: {
-    [key: string]: unknown;
-  };
+  osType?: string;
 };
 
 export type PortServiceDetectionResultDto = {
@@ -1378,21 +1360,15 @@ export type TlsForwardSecrecyDto = {
   /**
    * Cipher suite negotiated on the primary handshake
    */
-  negotiatedCipher: {
-    [key: string]: unknown;
-  };
+  negotiatedCipher: string;
   /**
    * Ephemeral key exchange type (e.g. ECDH, DH), null if the cipher does not provide forward secrecy
    */
-  ephemeralKeyType: {
-    [key: string]: unknown;
-  };
+  ephemeralKeyType: string;
   /**
    * Ephemeral key size in bits
    */
-  ephemeralKeySize: {
-    [key: string]: unknown;
-  };
+  ephemeralKeySize: number;
 };
 
 export type TlsCertificateDto = {
@@ -1435,21 +1411,15 @@ export type TlsCertificateDto = {
   /**
    * Public key size in bits, null if not an RSA key
    */
-  keyBits: {
-    [key: string]: unknown;
-  };
+  keyBits: number;
   /**
    * Whether the key size is considered weak (RSA < 2048 bits), null if not applicable
    */
-  weakKey: {
-    [key: string]: unknown;
-  };
+  weakKey: boolean;
   /**
    * Whether the certificate uses a weak signature algorithm (SHA-1/MD5); heuristic OID scan, null if undeterminable
    */
-  weakSignatureAlgorithm: {
-    [key: string]: unknown;
-  };
+  weakSignatureAlgorithm: boolean;
   /**
    * Certificate chain analysis
    */
@@ -1465,9 +1435,7 @@ export type TlsCertificateDto = {
   /**
    * Node TLS authorization error code/message if not trusted, null otherwise
    */
-  authorizationError: {
-    [key: string]: unknown;
-  };
+  authorizationError: string;
 };
 
 export type TlsVulnerabilitiesDto = {
@@ -1493,6 +1461,12 @@ export type TlsVulnerabilitiesDto = {
    * LOGJAM — whether the server negotiates a DHE group under 1024 bits
    */
   logjam: {
+    [key: string]: unknown;
+  };
+  /**
+   * Weak finite-field Diffie-Hellman: the server negotiates a DHE group of 1024 bits or less. Not an export downgrade; see logjam
+   */
+  weakDh: {
     [key: string]: unknown;
   };
   /**
@@ -1549,6 +1523,14 @@ export type TlsAdvisoryDto = {
 };
 
 export type TlsScanDataDto = {
+  /**
+   * complete: handshake and certificate analysed. partial: the server speaks TLS but some checks could not run (see scanNote). failed: TLS is not available (see reason/message)
+   */
+  scanStatus: "complete" | "partial" | "failed";
+  /**
+   * Why the scan is partial; absent when complete
+   */
+  scanNote: string;
   /**
    * Protocols supported
    */
@@ -2839,18 +2821,10 @@ export type BrandLinksDto = {
 };
 
 export type BrandLocationDto = {
-  city?: {
-    [key: string]: unknown;
-  };
-  state?: {
-    [key: string]: unknown;
-  };
-  country?: {
-    [key: string]: unknown;
-  };
-  countryCode?: {
-    [key: string]: unknown;
-  };
+  city?: string;
+  state?: string;
+  country?: string;
+  countryCode?: string;
 };
 
 /**
@@ -3061,18 +3035,16 @@ export type DiscoveryMetaDto = {
   maxDepth: number;
   maxPages: number;
   includeExternal: boolean;
+  sitemap: "include" | "skip" | "only";
   /**
    * Test details object
    */
   test: TestMetaDto;
-  sitemap?: "include" | "skip" | "only";
 };
 
 export type DiscoveredUrlDto = {
   url: string;
-  status: {
-    [key: string]: unknown;
-  };
+  status: number;
   depth: number;
   /**
    * How the URL was found: listed in a sitemap, found by following links, or both. "sitemap" alone marks a page nothing links to (an orphan page). The start URL counts as "link".
@@ -3090,6 +3062,12 @@ export type DiscoveryDataDto = {
   elapsedSeconds: number;
   partial: boolean;
   /**
+   * Why partial is true. max_pages: more pages were found than maxPages allows. timeout: the time budget ran out. sitemap_incomplete: the sitemap was only partly read (time, file count, URL count or nesting limit). error: the crawl failed part-way. Empty when partial is false.
+   */
+  partialReasons?: Array<
+    "max_pages" | "timeout" | "sitemap_incomplete" | "error"
+  >;
+  /**
    * Whether discovery finished naturally (queue drained) or was cut off by maxPages/timeout. Governs how much to trust estimatedCredits and count
    */
   discoveryComplete?: boolean;
@@ -3101,9 +3079,7 @@ export type DiscoveryDataDto = {
    * Estimated minimum credits a crawl of these URLs would cost. Counts only pages a crawl would scrape (status below 400) at the base per-page rate. Proxy surcharges are added at scrape time and are not included.
    */
   estimatedCredits?: number;
-  error?: {
-    [key: string]: unknown;
-  };
+  error?: string;
 };
 
 export type DiscoveryResponseDto = {
@@ -3127,12 +3103,7 @@ export type DiscoveryResponseDto = {
 export type DiscoveryJobResponseDto = {
   id: string;
   status:
-    | "queued"
-    | "running"
-    | "on_hold"
-    | "completed"
-    | "failed"
-    | "cancelled";
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
   count?: number;
   /**
    * URLs that could not be reached or returned a server error (`5xx`). A `4xx` such as `404` is not counted, so check each URL's `status` to find broken pages.
@@ -3144,9 +3115,7 @@ export type DiscoveryJobResponseDto = {
    * Estimated minimum credits a crawl of the discovered URLs would cost. Present once the job is completed. Proxy surcharges are not included.
    */
   estimatedCredits?: number;
-  error?: {
-    [key: string]: unknown;
-  };
+  error?: string;
   /**
    * Credits charged for this discovery job
    */
@@ -3253,31 +3222,18 @@ export type CrawlSyncMetaDto = {
 export type CrawlSyncPageDto = {
   url: string;
   status:
-    | "queued"
-    | "running"
-    | "on_hold"
-    | "completed"
-    | "failed"
-    | "cancelled";
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
   depth: number;
   /**
    * The target site's HTTP status. A 404 here is still a successful scrape.
    */
-  httpStatusCode?: {
-    [key: string]: unknown;
-  };
+  httpStatusCode?: number;
   /**
    * Temporary signed link to the page content. Call GET /crawl/{id} again for a fresh link. Null once the content has expired.
    */
-  contentUrl?: {
-    [key: string]: unknown;
-  };
-  durationMs?: {
-    [key: string]: unknown;
-  };
-  error?: {
-    [key: string]: unknown;
-  };
+  contentUrl?: string;
+  durationMs?: number;
+  error?: string;
   /**
    * Whether a proxy was needed to scrape this page
    */
@@ -3286,9 +3242,7 @@ export type CrawlSyncPageDto = {
    * Credits charged for this page
    */
   credits?: number;
-  content?: {
-    [key: string]: unknown;
-  };
+  content?: string;
 };
 
 export type CrawlSyncDataDto = {
@@ -3327,28 +3281,18 @@ export type CrawlSyncResponseDto = {
 };
 
 export type CrawlTimingDto = {
-  startedAt?: {
-    [key: string]: unknown;
-  };
+  startedAt?: string;
   elapsedMs: number;
   /**
    * Rolling average over the last 50 completed pages
    */
-  avgMsPerPage?: {
-    [key: string]: unknown;
-  };
+  avgMsPerPage?: number;
   /**
    * Finished pages divided by the elapsed time of the job
    */
-  throughputPagesPerSec?: {
-    [key: string]: unknown;
-  };
-  estimatedRemainingMs?: {
-    [key: string]: unknown;
-  };
-  estimatedCompletionAt?: {
-    [key: string]: unknown;
-  };
+  throughputPagesPerSec?: number;
+  estimatedRemainingMs?: number;
+  estimatedCompletionAt?: string;
   confidence: "low" | "medium" | "high";
 };
 
@@ -3366,31 +3310,18 @@ export type CrawlCreditsDto = {
 export type CrawlPageDto = {
   url: string;
   status:
-    | "queued"
-    | "running"
-    | "on_hold"
-    | "completed"
-    | "failed"
-    | "cancelled";
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
   depth: number;
   /**
    * The target site's HTTP status. A 404 here is still a successful scrape.
    */
-  httpStatusCode?: {
-    [key: string]: unknown;
-  };
+  httpStatusCode?: number;
   /**
    * Temporary signed link to the page content. Call GET /crawl/{id} again for a fresh link. Null once the content has expired.
    */
-  contentUrl?: {
-    [key: string]: unknown;
-  };
-  durationMs?: {
-    [key: string]: unknown;
-  };
-  error?: {
-    [key: string]: unknown;
-  };
+  contentUrl?: string;
+  durationMs?: number;
+  error?: string;
   /**
    * Whether a proxy was needed to scrape this page
    */
@@ -3431,18 +3362,10 @@ export type WebhookDeliveryDto = {
     | "webscraping.cancelled";
   status: "pending" | "delivered" | "failed";
   attempts: number;
-  lastHttpStatus?: {
-    [key: string]: unknown;
-  };
-  lastError?: {
-    [key: string]: unknown;
-  };
-  nextAttemptAt?: {
-    [key: string]: unknown;
-  };
-  deliveredAt?: {
-    [key: string]: unknown;
-  };
+  lastHttpStatus?: number;
+  lastError?: string;
+  nextAttemptAt?: string;
+  deliveredAt?: string;
   createdAt: string;
 };
 
@@ -3461,12 +3384,7 @@ export type CrawlJobResponseDto = {
    * on_hold means the crawl is paused: credits ran out or billing is unavailable (it continues by itself when credits are added and fails if holdExpiresAt passes first), or it is paused for maintenance and continues by itself afterwards (holdReason maintenance, no holdExpiresAt). The pages scraped so far stay available.
    */
   status:
-    | "queued"
-    | "running"
-    | "on_hold"
-    | "completed"
-    | "failed"
-    | "cancelled";
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
   url: string;
   totalPages: number;
   completedPages: number;
@@ -3493,15 +3411,11 @@ export type CrawlJobResponseDto = {
   /**
    * While on hold: when the crawl fails if credits have not been added. Null otherwise.
    */
-  holdExpiresAt?: {
-    [key: string]: unknown;
-  };
+  holdExpiresAt?: string;
   /**
    * When the pages and the ZIP of the crawl are deleted. Set once the crawl has finished. The job record is kept.
    */
-  expiresAt?: {
-    [key: string]: unknown;
-  };
+  expiresAt?: string;
   /**
    * expired once the pages and the ZIP have been deleted: contentUrl is then null and the ZIP can no longer be built.
    */
@@ -3509,16 +3423,12 @@ export type CrawlJobResponseDto = {
   /**
    * When the contentUrl links in this response stop working. Never later than expiresAt.
    */
-  linkExpiresAt?: {
-    [key: string]: unknown;
-  };
+  linkExpiresAt?: string;
   /**
    * Present when the crawl has a webhookUrl.
    */
   webhook?: CrawlWebhookInfoDto;
-  error?: {
-    [key: string]: unknown;
-  };
+  error?: string;
   createdAt?: string;
   completedAt?: string;
   /**
@@ -3540,40 +3450,23 @@ export type CrawlErrorSummaryDto = {
 export type CrawlErrorDto = {
   url: string;
   depth: number;
-  errorType: {
-    [key: string]: unknown;
-  };
-  errorMessage: {
-    [key: string]: unknown;
-  };
-  httpStatusCode?: {
-    [key: string]: unknown;
-  };
+  errorType: string;
+  errorMessage: string;
+  httpStatusCode?: number;
   retryCount: number;
   proxyUsed: boolean;
-  durationMs?: {
-    [key: string]: unknown;
-  };
-  failedAt?: {
-    [key: string]: unknown;
-  };
+  durationMs?: number;
+  failedAt?: string;
 };
 
 export type CrawlErrorsResponseDto = {
   id: string;
   status:
-    | "queued"
-    | "running"
-    | "on_hold"
-    | "completed"
-    | "failed"
-    | "cancelled";
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
   /**
    * Crawl-level error, for example credits exhausted or no pages discovered
    */
-  crawlError?: {
-    [key: string]: unknown;
-  };
+  crawlError?: string;
   totalFailed: number;
   summary: Array<CrawlErrorSummaryDto>;
   errors: Array<CrawlErrorDto>;
@@ -3588,15 +3481,8 @@ export type CrawlTraceStepDto = {
    */
   discoveredVia?: "seed" | "html" | "sitemap" | "text";
   status:
-    | "queued"
-    | "running"
-    | "on_hold"
-    | "completed"
-    | "failed"
-    | "cancelled";
-  httpStatusCode?: {
-    [key: string]: unknown;
-  };
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
+  httpStatusCode?: number;
 };
 
 export type CrawlTraceResponseDto = {
@@ -3638,30 +3524,20 @@ export type CrawlArchiveResponseDto = {
   /**
    * Temporary link to the ZIP. Present when status is ready.
    */
-  downloadUrl?: {
-    [key: string]: unknown;
-  };
+  downloadUrl?: string;
   /**
    * When downloadUrl stops working. Call the endpoint again for a fresh link.
    */
-  linkExpiresAt?: {
-    [key: string]: unknown;
-  };
+  linkExpiresAt?: string;
   /**
    * When the archive is deleted. This is the end of the crawl retention period; after it the endpoint answers 410.
    */
-  availableUntil?: {
-    [key: string]: unknown;
-  };
-  sizeBytes?: {
-    [key: string]: unknown;
-  };
+  availableUntil?: string;
+  sizeBytes?: number;
   /**
    * Why the build failed. Call with retry=true to try again.
    */
-  error?: {
-    [key: string]: unknown;
-  };
+  error?: string;
 };
 
 export type WebScrapeAsyncRequestDto = {
@@ -3791,12 +3667,7 @@ export type WebScrapeAsyncCreditsDto = {
 export type WebScrapeAsyncResultDto = {
   url: string;
   status:
-    | "queued"
-    | "running"
-    | "on_hold"
-    | "completed"
-    | "failed"
-    | "cancelled";
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
   /**
    * Temporary signed link to the JSON result of this URL ({ url, meta, data, aiResult, responseInfo }). Call GET /webscraping/async/{id} again for a fresh link. Null once the content has expired.
    */
@@ -3819,12 +3690,7 @@ export type WebScrapeAsyncJobResponseDto = {
    * on_hold means the job is paused because credits ran out or billing is unavailable. It continues by itself when credits are added and fails if holdExpiresAt passes first. Results so far stay available.
    */
   status:
-    | "queued"
-    | "running"
-    | "on_hold"
-    | "completed"
-    | "failed"
-    | "cancelled";
+    "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
   /**
    * Unique valid URLs accepted into the job
    */
@@ -4592,12 +4458,7 @@ export type CrawlListApiData = {
      * Only list crawls with this status.
      */
     status?:
-      | "queued"
-      | "running"
-      | "on_hold"
-      | "completed"
-      | "failed"
-      | "cancelled";
+      "queued" | "running" | "on_hold" | "completed" | "failed" | "cancelled";
   };
   url: "/crawl";
 };
